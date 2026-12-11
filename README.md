@@ -1,4 +1,4 @@
-# Wildcat Lift Log
+# Wildcat Lift
 
 Workout planner, rest timer and lift progress charts. Installs to a phone home screen as an app.
 
@@ -27,4 +27,4 @@ The new site stores data separately from the old link. On the old version: Exerc
 In the installed app: Exercises tab → paste into the box → **Restore from pasted text**. Do this once per profile.
 
 ## Updating later
-Upload the changed `index.html` to the repo, and change `lift-log-v1` to `lift-log-v2` in `sw.js` and upload that too.
+Upload the changed `index.html` to the repo, and raise the version number on the CACHE line in `sw.js` (v3 → v4) and upload that too.
