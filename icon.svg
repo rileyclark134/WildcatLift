@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#512888"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="40"/>
+  <!-- rising progress line -->
+  <polyline points="120,330 200,280 262,300 382,194" fill="none" stroke="#a7a9ac" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <polygon points="414,166 396,214 362,176" fill="#a7a9ac"/>
+  <!-- barbell -->
+  <rect x="96" y="246" width="320" height="20" rx="6" fill="#ffffff"/>
+  <rect x="112" y="196" width="34" height="120" rx="8" fill="#ffffff"/>
+  <rect x="150" y="214" width="22" height="84" rx="6" fill="#d8d9db"/>
+  <rect x="366" y="196" width="34" height="120" rx="8" fill="#ffffff"/>
+  <rect x="340" y="214" width="22" height="84" rx="6" fill="#d8d9db"/>
+  <rect x="80" y="244" width="20" height="24" rx="4" fill="#ffffff"/>
+  <rect x="412" y="244" width="20" height="24" rx="4" fill="#ffffff"/>
+</svg>
