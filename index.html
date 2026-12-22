@@ -1,20 +1,19 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
-<title>Wildcat Lift</title>
-<meta name="description" content="Workout planner, rest timer and lift progress charts.">
-<!-- Home-screen app setup -->
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=2">
-<link rel="apple-touch-icon" href="./icon-180.png?v=2">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wildcat lift log</title>
+<meta name="description" content="Plan workouts, run them with rest timers, and chart total weight per lift.">
+<meta name="theme-color" content="#512888">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Wildcat Lift">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#512888">
-</head>
-<body>
+<meta name="apple-mobile-web-app-title" content="Lift Log">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="search-summary" content="A phone-first workout planner and gym timer in Kansas State purple and silver. Build workouts from lifts, stretches and bodyweight moves with sets, reps, weight and rest, then run them with a full-screen rest countdown that shows the next exercise. Each lift gets its own chart of total weight moved per session, like a training log or lifting tracker app. Separate profiles let two people keep their own workouts, history and charts on one phone.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -152,6 +151,13 @@ td.n,th.n{text-align:right;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .ring circle.p{transition:stroke-dashoffset .25s linear}
 </style>
+<style>
+html{padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%;background:var(--field)}
+body{min-height:100svh;-webkit-tap-highlight-color:transparent}
+img{max-width:100%}
+</style>
+</head>
+<body>
 
 <main id="app"><p style="padding:24px">Loading your workouts…</p></main>
 <nav id="nav" aria-label="Sections">
@@ -205,7 +211,7 @@ const avc=i=>i%2?'av s':'av';
 const ini=n=>esc((String(n).trim()[0]||'?').toUpperCase());
 const exById=id=>S.ex.find(e=>e.id===id)||{name:'Deleted exercise',mode:'reps',cat:''};
 const rx=it=>{const m=exById(it.exId).mode;return `${it.sets} × ${it.reps}${m==='time'?'s':''}${m==='weight'&&+it.weight?` @ ${it.weight} lb`:''}`};
-const est=p=>p.items.reduce((a,it)=>a+it.sets*((exById(it.exId).mode==='time'?+it.reps:40)+ +it.rest),0);
+const est=p=>(p.rounds||1)*p.items.reduce((a,it)=>a+it.sets*((exById(it.exId).mode==='time'?+it.reps:40)+ +it.rest),0);
 function arm(k){if(armed===k){armed='';return true}armed=k;clearTimeout(armT);armT=setTimeout(()=>{armed='';render()},3500);render();return false}
 
 /* ---------- views ---------- */
@@ -215,7 +221,7 @@ V.plans=()=>`<section class="hero band"><div class="wrap"><h1>Workouts</h1><p cl
 ${storeOK?'':'<div class="note warn">This browser is blocking storage, so workouts won\'t be saved after you close it.</div>'}
 ${R?`<div class="panel resume"><div><b>In progress: ${esc(R.name)}</b><div class="meta">Started ${new Date(R.start).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</div></div><button class="btn" data-a="resume">Resume</button></div>`:''}
 ${S.log.some(l=>l.sample)?`<div class="note"><span>Your history includes 6 weeks of sample sessions so the charts have something to show.</span><button class="btn ghost sm ${armed==='sample'?'armed':''}" data-a="clearSample">${armed==='sample'?'Tap again to clear':'Clear sample history'}</button></div>`:''}
-<div class="cards">${S.plans.map(p=>`<article class="card"><div class="card-h"><div><h2>${esc(p.name)}</h2><p class="meta">${p.items.length} exercise${p.items.length===1?'':'s'} · about ${Math.max(1,Math.round(est(p)/60))} min</p></div><button class="btn" data-a="start" data-id="${p.id}" ${p.items.length?'':'disabled'}>Start</button></div>
+<div class="cards">${S.plans.map(p=>`<article class="card"><div class="card-h"><div><h2>${esc(p.name)}</h2><p class="meta">${p.items.length} exercise${p.items.length===1?'':'s'}${(p.rounds||1)>1?' × '+p.rounds+' rounds':''} · about ${Math.max(1,Math.round(est(p)/60))} min</p></div><button class="btn" data-a="start" data-id="${p.id}" ${p.items.length?'':'disabled'}>Start</button></div>
 <ol class="items">${p.items.map(it=>`<li><span class="nm">${esc(exById(it.exId).name)}</span><span class="rx">${rx(it)} · ${fmtT(it.rest)} rest</span></li>`).join('')}</ol>
 <div class="card-f"><button class="btn ghost sm" data-a="edit" data-id="${p.id}">Edit</button><button class="btn ghost sm" data-a="dup" data-id="${p.id}">Duplicate</button></div></article>`).join('')||'<p class="empty">No workouts yet. Build your first one.</p>'}</div>
 <button class="btn ghost wide" data-a="newPlan">+ New workout</button>
@@ -225,7 +231,8 @@ function exOpts(sel){return CATS.map(c=>{const xs=S.ex.filter(e=>e.cat===c).sort
 const numF=(label,i,k,v,step=1)=>`<label class="fld"><span>${label}</span><input type="number" inputmode="decimal" min="0" step="${step}" id="f${k}${i}" data-i="${i}" data-k="${k}" value="${esc(v)}"></label>`;
 V.edit=()=>`<section class="hero band"><div class="wrap"><h1>${D.isNew?'New workout':'Edit workout'}</h1><p class="sub">Pick exercises, then set sets, reps and rest for each.</p></div></section>
 <div class="band"><div class="wrap list">
-<label class="fld"><span>Workout name</span><input id="pname" data-f="name" value="${esc(D.name)}" placeholder="e.g. Push day"></label>
+<div class="ed-g" style="grid-template-columns:minmax(0,3fr) minmax(90px,1fr);margin:0"><label class="fld"><span>Workout name</span><input id="pname" data-f="name" value="${esc(D.name)}" placeholder="e.g. Push day"></label><label class="fld"><span>Rounds</span><input type="number" inputmode="numeric" min="1" max="20" id="prounds" data-f="rounds" value="${esc(D.rounds||1)}"></label></div>
+<p class="meta" style="margin:-4px 0 0">Rounds runs the whole list again from the top, like a circuit. You can also add a round when you finish.</p>
 ${D.items.map((it,i)=>{const m=exById(it.exId).mode;return `<div class="panel"><div class="ed-h"><span class="num">${i+1}</span><select id="ex${i}" data-i="${i}" data-k="exId" aria-label="Exercise">${exOpts(it.exId)}</select>
 <div class="mv"><button data-a="mv" data-i="${i}" data-d="-1" aria-label="Move up">↑</button><button data-a="mv" data-i="${i}" data-d="1" aria-label="Move down">↓</button><button data-a="rmItem" data-i="${i}" aria-label="Remove">✕</button></div></div>
 <div class="ed-g">${numF('Sets',i,'sets',it.sets)}${numF(m==='time'?'Seconds':'Reps',i,'reps',it.reps)}${m==='weight'?numF('Weight (lb)',i,'weight',it.weight,2.5):''}${numF('Rest (sec)',i,'rest',it.rest,5)}</div></div>`}).join('')}
@@ -292,8 +299,9 @@ function nextInfo(){let i=R.i,s=R.set;return {it:R.items[i],i,s}}
 V.run=()=>{
   if(R.phase==='done')return doneView();
   const it=cur(),e=exById(it.exId),m=e.mode;
-  const top=`<div class="run-top band"><div><b>${esc(R.name)}${P.list.length>1?' · '+esc(pName()):''}</b><span id="el">${fmtT((Date.now()-R.start)/1000)} · exercise ${R.i+1} of ${R.items.length}</span></div><div class="row"><button class="btn sm" data-a="snd" aria-label="Sound">${S.sound?'Sound':'Muted'}</button><button class="btn sm" data-a="endAsk">End</button></div></div>`;
+  const top=`<div class="run-top band"><div><b>${esc(R.name)}${P.list.length>1?' · '+esc(pName()):''}</b><span id="el">${fmtT((Date.now()-R.start)/1000)} · exercise ${R.i+1} of ${R.items.length}${rl()}</span></div><div class="row"><button class="btn sm" data-a="snd" aria-label="Sound">${S.sound?'Sound':'Muted'}</button><button class="btn sm" data-a="endAsk">End</button></div></div>`;
   const segs=`<div class="segs band wrap">${R.items.map((x,i)=>`<i class="${i<R.i?'d':i===R.i?'c':''}"></i>`).join('')}</div>`;
+  if(R.phase==='again')return top+segs+`<div class="band"><div class="wrap cur"><p class="setno">${(R.rounds||1)>1?'All '+R.rounds+' rounds done':'Round done'}</p><h1>Go another round?</h1><p class="meta" style="font-size:16px">${doneSets()} sets done in ${fmtT((Date.now()-R.start)/1000)}. Another round runs the whole workout again, starting with ${esc(exById(R.items[0].exId).name)}.</p><button class="btn go" data-a="again">Another round</button><button class="btn ghost go" data-a="finish">Finish and save</button></div></div>`;
   if(R.ending)return top+segs+`<div class="band wrap cur"><h1>End workout?</h1><p class="meta" style="font-size:16px">${doneSets()} set${doneSets()===1?'':'s'} done so far.</p><button class="btn go" data-a="finish">Save and end</button><button class="btn ghost ${armed==='discard'?'armed':''}" data-a="discard">${armed==='discard'?'Tap again to discard':'Discard workout'}</button><button class="btn ghost" data-a="endNo">Keep going</button></div>`;
   const stepper=(label,k,d,unit)=>`<div class="step"><span>${label}</span><div class="step-r"><button data-a="adj" data-k="${k}" data-d="${-d}" aria-label="Less">−</button><input id="r${k}" type="number" inputmode="decimal" data-run="${k}" value="${esc(it[k])}" aria-label="${label}"><button data-a="adj" data-k="${k}" data-d="${d}" aria-label="More">+</button></div></div>`;
   let body;
@@ -302,14 +310,14 @@ V.run=()=>{
   ${m==='time'?`<button class="btn go" data-a="hold">Start ${it.reps}s hold</button>`:`<button class="btn go" data-a="setDone">Set done</button>`}
   <p class="meta" style="text-align:center">Then ${fmtT(it.rest)} rest. Changes apply to the rest of this exercise.</p>`;
   const rest=R.items.slice(R.i+1);
-  return top+segs+`<div class="band"><div class="wrap cur"><p class="setno">Set ${R.set+1} of ${it.sets}</p><h1>${esc(e.name)}</h1>${body}
-  ${rest.length?`<div class="later"><h3>After this</h3><ol class="items" style="padding:0">${rest.map(x=>`<li><span class="nm">${esc(exById(x.exId).name)}</span><span class="rx">${rx(x)}</span></li>`).join('')}</ol></div>`:''}</div></div>`+(R.phase==='rest'?restView():'');
+  return top+segs+`<div class="band"><div class="wrap cur"><p class="setno">Set ${R.set+1} of ${it.sets}${rl()}</p><h1>${esc(e.name)}</h1>${body}
+  ${rest.length?`<div class="later"><h3>After this</h3><ol class="items" style="padding:0">${rest.map(x=>`<li><span class="nm">${esc(exById(x.exId).name)}</span><span class="rx">${rx(x)}</span></li>`).join('')}</ol></div>`:''}${(R.round||1)<(R.rounds||1)?`<p class="meta">Then round ${(R.round||1)+1} of ${R.rounds} starts from the top.</p>`:''}</div></div>`+(R.phase==='rest'?restView():'');
 };
 function restView(){const left=(R.restEnd-Date.now())/1000,it=cur(),e=exById(it.exId);
   return `<div class="rest" role="dialog" aria-label="Rest timer"><div class="lbl">Rest</div>
   <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="6"/><circle id="ring" class="p" cx="50" cy="50" r="45" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="${282.7*(1-Math.max(0,left)/R.restDur)}"/></svg><div class="t" id="rt">${fmtT(left)}</div></div>
   <div class="row" style="justify-content:center"><button class="btn" data-a="restAdj" data-d="-15">−15s</button><button class="btn" data-a="restAdj" data-d="15">+15s</button><button class="btn w" data-a="skipRest">Skip</button></div>
-  <div class="next"><small>Up next · set ${R.set+1} of ${it.sets}</small><h2>${esc(e.name)}</h2><p>${e.mode==='time'?it.reps+' second hold':it.reps+' reps'}${e.mode==='weight'&&+it.weight?' × '+it.weight+' lb':''}</p></div></div>`}
+  <div class="next"><small>Up next${R.i===0&&R.set===0&&(R.round||1)>1?' · round '+R.round:''} · set ${R.set+1} of ${it.sets}</small><h2>${esc(e.name)}</h2><p>${e.mode==='time'?it.reps+' second hold':it.reps+' reps'}${e.mode==='weight'&&+it.weight?' × '+it.weight+' lb':''}</p></div></div>`}
 const doneSets=()=>R.done.reduce((a,d)=>a+d.sets.length,0);
 function doneView(){const l=S.log.find(x=>x.id===R.logId);const ents=l?l.entries:[];
   return `<section class="hero band"><div class="wrap"><h1 class="done-h">Workout done.</h1><p class="sub">${esc(R.name)} · ${l?Math.round(l.dur/60):0} min · ${ents.reduce((a,e)=>a+e.sets.length,0)} sets</p></div></section>
@@ -317,12 +325,14 @@ function doneView(){const l=S.log.find(x=>x.id===R.logId);const ents=l?l.entries
   ${ents.map(e=>{const x=exById(e.exId);return `<tr><td>${esc(x.name)}</td><td class="n">${e.sets.length}</td><td class="n">${x.mode==='weight'?nf(vol(e))+' lb':x.mode==='time'?e.sets.reduce((a,s)=>a+(+s.secs||0),0)+'s':e.sets.reduce((a,s)=>a+(+s.reps||0),0)+' reps'}</td></tr>`}).join('')}
   </tbody></table></div></div><button class="btn go" data-a="closeRun">See progress</button><button class="btn ghost" data-a="closeRun" data-v="plans">Back to workouts</button></div></div>`}
 
-function startRun(p){R={name:p.name,items:p.items.map(x=>({...x})),i:0,set:0,phase:'set',start:Date.now(),done:p.items.map(x=>({exId:x.exId,sets:[]}))};wake();save();go('run')}
+const rl=()=>(R.rounds||1)>1?` · round ${R.round||1} of ${R.rounds}`:'';
+function startRun(p){R={name:p.name,items:p.items.map(x=>({...x})),i:0,set:0,round:1,rounds:p.rounds||1,phase:'set',start:Date.now(),done:p.items.map(x=>({exId:x.exId,sets:[]}))};wake();save();go('run')}
 function completeSet(){const it=cur(),m=exById(it.exId).mode;
   R.done[R.i].sets.push(m==='time'?{secs:+it.reps}:{reps:+it.reps||0,weight:m==='weight'?+it.weight||0:0});
   const rest=+it.rest||0;
   if(R.set<it.sets-1)R.set++;else{R.i++;R.set=0}
-  if(R.i>=R.items.length){finish();return}
+  if(R.i>=R.items.length){if((R.round||1)<(R.rounds||1)){R.round=(R.round||1)+1;R.i=0;R.set=0}
+    else{R.i=R.items.length-1;R.set=cur().sets-1;R.phase='again';beep(660,.15);setTimeout(()=>beep(990,.3),180);buzz([200,100,200]);save();render();return}}
   if(rest>0){R.phase='rest';R.restDur=rest;R.restEnd=Date.now()+rest*1000;R.cue=0}else R.phase='set';
   save();render()}
 function finish(){const ents=R.done.filter(d=>d.sets.length);
@@ -337,7 +347,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 async function wake(){try{wl=await navigator.wakeLock?.request('screen')}catch(e){}}
 
 setInterval(()=>{if(!R||view!=='run'||R.phase==='done')return;const now=Date.now();
-  const el=$('#el');if(el)el.textContent=`${fmtT((now-R.start)/1000)} · exercise ${R.i+1} of ${R.items.length}`;
+  const el=$('#el');if(el)el.textContent=`${fmtT((now-R.start)/1000)} · exercise ${R.i+1} of ${R.items.length}${rl()}`;
   if(R.phase==='rest'||R.phase==='hold'){const end=R.phase==='rest'?R.restEnd:R.holdEnd,dur=R.phase==='rest'?R.restDur:R.holdDur,left=(end-now)/1000;
     const sec=Math.ceil(left);if(sec<=3&&sec>0&&R.cue!==sec){R.cue=sec;beep(660,.12)}
     if(left<=0){beep(990,.4);buzz([200,100,200]);if(R.phase==='rest'){R.phase='set';save();render()}else completeSet();return}
@@ -361,7 +371,9 @@ const A={
   addItem:()=>{const l=D.items.at(-1);D.items.push(l?{...l}:{exId:S.ex[0]?.id,sets:3,reps:10,weight:0,rest:60});render()},
   rmItem:d=>{D.items.splice(+d.i,1);render()},
   mv:d=>{const i=+d.i,j=i+ +d.d;if(j<0||j>=D.items.length)return;[D.items[i],D.items[j]]=[D.items[j],D.items[i]];render()},
-  savePlan:()=>{const p={id:D.id,name:D.name.trim()||'Untitled workout',items:D.items.filter(x=>x.exId).map(x=>({exId:x.exId,sets:Math.max(1,Math.round(+x.sets||1)),reps:Math.max(1,+x.reps||1),weight:Math.max(0,+x.weight||0),rest:Math.max(0,Math.round(+x.rest||0))}))};
+  again:()=>{R.rounds=(R.round||1)+1;R.round=R.rounds;R.i=0;R.set=0;const r=+R.items.at(-1).rest||0;
+    if(r>0){R.phase='rest';R.restDur=r;R.restEnd=Date.now()+r*1000;R.cue=0}else R.phase='set';save();render()},
+  savePlan:()=>{const p={id:D.id,name:D.name.trim()||'Untitled workout',rounds:Math.max(1,Math.min(20,Math.round(+D.rounds||1))),items:D.items.filter(x=>x.exId).map(x=>({exId:x.exId,sets:Math.max(1,Math.round(+x.sets||1)),reps:Math.max(1,+x.reps||1),weight:Math.max(0,+x.weight||0),rest:Math.max(0,Math.round(+x.rest||0))}))};
     const i=S.plans.findIndex(x=>x.id===p.id);if(i>=0)S.plans[i]=p;else S.plans.push(p);save();go('plans')},
   delPlan:()=>{if(!arm('delplan'))return;S.plans=S.plans.filter(x=>x.id!==D.id);save();go('plans')},
   clearSample:()=>{if(!arm('sample'))return;S.log=S.log.filter(l=>!l.sample);save();render()},
@@ -388,7 +400,7 @@ const A={
 };
 document.addEventListener('click',e=>{unlock();const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f)f(b.dataset,b)});
 document.addEventListener('input',e=>{const t=e.target;
-  if(view==='edit'&&D){if(t.dataset.f==='name')D.name=t.value;else if(t.dataset.k&&t.dataset.k!=='exId')D.items[+t.dataset.i][t.dataset.k]=t.value}
+  if(view==='edit'&&D){if(t.dataset.f==='name')D.name=t.value;else if(t.dataset.f==='rounds')D.rounds=t.value;else if(t.dataset.k&&t.dataset.k!=='exId')D.items[+t.dataset.i][t.dataset.k]=t.value}
   if(view==='prof'&&t.dataset.pid){const p=P.list.find(x=>x.id===t.dataset.pid);if(p){p.name=t.value.slice(0,30);saveP()}}
   if(view==='run'&&R&&t.dataset.run){cur()[t.dataset.run]=Math.max(0,+t.value||0);save()}});
 document.addEventListener('change',e=>{const t=e.target;if(view==='edit'&&D&&t.dataset.k==='exId'){const it=D.items[+t.dataset.i],m=exById(t.value).mode,was=exById(it.exId).mode;it.exId=t.value;if(m==='time'&&was!=='time')it.reps=30;if(m!=='time'&&was==='time')it.reps=10;render()}});
@@ -402,9 +414,13 @@ function render(){chartRO.disconnect();$('#nav').hidden=view==='run';
 
 function start(data){P=data?.P||loadP();S=data?.S||load(P.cur)||(P.cur==='p1'?seed():blank());saveP();R=S.active||null;view=data?.view||(R&&R.phase!=='done'?'run':'plans');if(R&&R.phase==='done')R=null;
   if(view==='edit')view='plans';save();render()}
-start({});
-if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+window.claude?.hot?.snapshot?.(()=>({P,S:{...S,active:R},view}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
 
-</body></html>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+</script>
+</body>
+</html>
