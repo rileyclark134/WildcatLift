@@ -107,6 +107,23 @@ input,select,textarea{font-size:16px;border:1.5px solid var(--line);border-radiu
 .add-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
 .msg{color:var(--warn);font-size:14px;margin:6px 0 0}
 .ok{color:var(--purple)}
+.search{position:relative}
+.search svg{position:absolute;left:13px;top:50%;width:20px;height:20px;transform:translateY(-50%);stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.search input{padding-left:42px;padding-right:46px;border-radius:12px;background:var(--panel);border-color:transparent;-webkit-appearance:none;appearance:none}
+.search input:focus{border-color:var(--purple);background:var(--bg)}
+.search input::-webkit-search-cancel-button{-webkit-appearance:none}
+.qx{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:36px;height:36px;border-radius:50%;border:0;background:var(--line);color:var(--ink);cursor:pointer;font-weight:700}
+.res{display:grid;gap:14px}
+.count{margin:0;color:var(--muted);font-size:14px}
+.plist{display:grid;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.prow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--bg);border:0;border-top:1px solid var(--line);padding:14px 16px;min-height:64px;cursor:pointer;color:var(--ink)}
+.prow:first-child{border-top:0}
+.prow:active{background:var(--panel)}
+.prow .pn{flex:1;display:grid;gap:2px}
+.prow b{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:26px;line-height:1.1}
+.prow small{font-size:14px;color:var(--muted)}
+.prow svg{width:22px;height:22px;stroke:var(--purple);fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.back{border:0;background:none;color:#e4d8f3;font-weight:600;font-size:16px;padding:0;min-height:36px;margin-bottom:8px;cursor:pointer}
 .setrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
 .seg button{border:0;background:transparent;min-height:40px;padding:0 18px;font-weight:700;cursor:pointer;color:var(--purple)}
@@ -301,19 +318,46 @@ function tot(e){const o={v:0,r:0,sc:0,d:0};e.sets.forEach(s=>{o.v+=(+s.reps||0)*
 const sumTxt=e=>{const t=tot(e);return t.d?`${t.d.toFixed(2)} mi · ${fmtT(t.sc)}`:t.v?nf(t.v)+' '+U():t.sc?fmtT(t.sc):t.r+' reps'};
 
 /* ---------- views ---------- */
-const V={};
+const V={},LS={};
+const Q={plans:'',prog:'',hist:'',lib:''};
+const norm=x=>String(x??'').toLowerCase();
+const words=q=>norm(q).trim().split(/\s+/).filter(Boolean);
+const hit=(q,...f)=>words(q).every(w=>f.some(x=>norm(x).includes(w)));
+const searchBox=(tab,ph)=>`<div class="search" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="q-${tab}" data-q="${tab}" value="${esc(Q[tab])}" placeholder="${ph}" aria-label="${ph}" autocomplete="off" enterkeyhint="search"><button class="qx" data-a="qclear" data-t="${tab}" aria-label="Clear search" ${Q[tab]?'':'hidden'}>✕</button></div><div class="res" id="res">${LS[tab]()}</div>`;
+const noMatch=(tab,what)=>`<p class="empty">No ${what} match “${esc(Q[tab].trim())}”. <button class="btn ghost sm" data-a="qclear" data-t="${tab}">Clear search</button></p>`;
+function refreshRes(tab){const el=$('#res');if(!el)return;el.innerHTML=LS[tab]();const x=document.querySelector('.qx');if(x)x.hidden=!Q[tab];
+  if(tab==='prog'){chartRO.disconnect();document.querySelectorAll('.fig').forEach(f=>{chartRO.observe(f);draw(f)})}}
+const chev='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+LS.lib=()=>{const xs0=S.ex.filter(e=>hit(Q.lib,e.name,e.cat,MODES[e.mode]));if(!xs0.length)return noMatch('lib','exercises');
+  return `${Q.lib.trim()?`<p class="count">${xs0.length} of ${S.ex.length} exercises</p>`:''}<div>${CATS.map(c=>{const xs=xs0.filter(e=>e.cat===c).sort((a,b)=>a.name.localeCompare(b.name));return xs.length?`<h3 class="grp">${c}</h3>${xs.map(e=>`<div class="lib-row"><span class="nm">${esc(e.name)}</span><select id="em${e.id}" data-exmode="${e.id}" aria-label="What ${esc(e.name)} tracks">${Object.entries(MODES).map(([k,v])=>`<option value="${k}" ${k===e.mode?'selected':''}>${v}</option>`).join('')}</select><button class="btn ghost sm ${armed==='ex'+e.id?'armed':''}" data-a="delEx" data-id="${e.id}" aria-label="Remove ${esc(e.name)}">${armed==='ex'+e.id?'Sure?':'✕'}</button></div>`).join('')}`:''}).join('')}</div>`};
+LS.hist=()=>{const all=[...S.log].sort((a,b)=>b.ts-a.ts);if(!all.length)return '<p class="empty">Finish a workout and it shows up here.</p>';
+  const L=all.filter(l=>{const d=dOf(l.date);return hit(Q.hist,l.plan,l.date,d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}),l.sample?'sample':'',...l.entries.map(e=>exById(e.exId).name))});
+  if(!L.length)return noMatch('hist','sessions');
+  return `${Q.hist.trim()?`<p class="count">${L.length} of ${all.length} sessions</p>`:''}<div class="cards">${L.map(l=>`<article class="card"><div class="card-h"><div><h2>${esc(l.plan)}</h2><p class="meta">${dOf(l.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${Math.round(l.dur/60)} min${l.sample?' · sample':''}</p></div>
+<button class="btn ghost sm ${armed==='log'+l.id?'armed':''}" data-a="delLog" data-id="${l.id}">${armed==='log'+l.id?'Tap again':'Delete'}</button></div>
+<ol class="items">${l.entries.map(e=>`<li><span class="nm">${esc(exById(e.exId).name)}</span><span class="rx">${tot(e).d?'':e.sets.length+' set'+(e.sets.length===1?'':'s')+' · '}${sumTxt(e)}</span></li>`).join('')}</ol></article>`).join('')}</div>`};
+LS.plans=()=>{if(!S.plans.length)return '<p class="empty">No workouts yet. Build your first one.</p>';
+  const ps=S.plans.filter(p=>hit(Q.plans,p.name,...p.sections.map(x=>x.type),...pItems(p).map(i=>exById(i.exId).name)));
+  if(!ps.length)return noMatch('plans','workouts');
+  const why=p=>{const ws=words(Q.plans);if(!ws.length||ws.every(w=>norm(p.name).includes(w)))return '';const e=pItems(p).map(i=>exById(i.exId).name).find(n=>ws.some(w=>norm(n).includes(w)));return e?'Includes '+e:''};
+  return `${Q.plans.trim()?`<p class="count">${ps.length} of ${S.plans.length} workouts</p>`:''}<div class="plist">${ps.map(p=>{const w=why(p);return `<button class="prow" data-a="preview" data-id="${p.id}"><span class="pn"><b>${esc(p.name)}</b>${w?`<small>${esc(w)}</small>`:''}</span>${chev}</button>`}).join('')}</div>`};
 const li=x=>`<li><span class="nm">${esc(exById(x.exId).name)}</span><span class="rx">${rx(x)}</span></li>`;
 V.plans=()=>`<section class="hero band"><div class="wrap"><div class="brand"><img src="${ICON}" alt="" width="40" height="40"><span>Wildcat Strong</span></div><h1>Workouts</h1><p class="sub">${S.plans.length} workout${S.plans.length===1?'':'s'} · ${S.log.length} session${S.log.length===1?'':'s'} logged</p></div></section>
 <div class="band"><div class="wrap list">
 ${storeOK?'':'<div class="note warn">This browser is blocking storage, so workouts won\'t be saved after you close it.</div>'}
 ${R?`<div class="panel resume"><div><b>In progress: ${esc(R.name)}</b><div class="meta">Started ${new Date(R.start).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}</div></div><button class="btn" data-a="resume">Resume</button></div>`:''}
 ${S.log.some(l=>l.sample)?`<div class="note"><span>Your history includes sample sessions so the charts have something to show.</span><button class="btn ghost sm ${armed==='sample'?'armed':''}" data-a="clearSample">${armed==='sample'?'Tap again to clear':'Clear sample history'}</button></div>`:''}
-<div class="cards">${S.plans.map(p=>{const n=pItems(p).length;return `<article class="card"><div class="card-h"><div><h2>${esc(p.name)}</h2><p class="meta">${p.sections.length} section${p.sections.length===1?'':'s'} · about ${Math.max(1,Math.round(est(p)/60))} min</p></div><button class="btn" data-a="start" data-id="${p.id}" ${n?'':'disabled'}>Start</button></div>
-<ol class="items">${p.sections.map(s=>`<li class="sh"><span>${esc(s.type)}</span><span>${s.rounds>1?s.rounds+' rounds':''}</span></li>${s.items.map(it=>`<li><span class="nm">${esc(exById(it.exId).name)}</span><span class="rx">${rx(it)}${+it.rest?' · '+fmtT(it.rest)+' rest':''}</span></li>`).join('')}`).join('')}</ol>
-<div class="card-f"><button class="btn ghost sm" data-a="edit" data-id="${p.id}">Edit</button><button class="btn ghost sm" data-a="dup" data-id="${p.id}">Duplicate</button></div></article>`}).join('')||'<p class="empty">No workouts yet. Build your first one.</p>'}</div>
+${searchBox('plans','Search workouts or exercises')}
 <button class="btn ghost wide" data-a="newPlan">+ New workout</button>
 </div></div>`;
 
+let PV=null;
+V.pv=()=>{const p=S.plans.find(x=>x.id===PV);if(!p){view='plans';return V.plans()}const n=pItems(p).length;
+  const last=S.log.filter(l=>l.plan===p.name).sort((a,b)=>b.ts-a.ts)[0];
+  return `<section class="hero band"><div class="wrap"><button class="back" data-a="go" data-v="plans">‹ Workouts</button><h1>${esc(p.name)}</h1><p class="sub">${p.sections.length} section${p.sections.length===1?'':'s'} · ${n} exercise${n===1?'':'s'} · about ${Math.max(1,Math.round(est(p)/60))} min${last?' · last done '+fmtD(last.date):''}</p></div></section>
+<div class="band"><div class="wrap list"><button class="btn go" data-a="start" data-id="${p.id}" ${n?'':'disabled'}>Start workout</button>
+<div class="card"><ol class="items">${p.sections.map(x=>`<li class="sh"><span>${esc(x.type)}</span><span>${x.rounds>1?x.rounds+' rounds':''}</span></li>${x.items.map(it=>`<li><span class="nm">${esc(exById(it.exId).name)}</span><span class="rx">${rx(it)}${+it.rest?' · '+fmtT(it.rest)+' rest':''}</span></li>`).join('')}`).join('')||'<li>No exercises yet.</li>'}</ol></div>
+<div class="row"><button class="btn ghost" data-a="edit" data-id="${p.id}">Edit</button><button class="btn ghost" data-a="dup" data-id="${p.id}">Duplicate</button></div></div></div>`};
 function exOpts(sel,type){const pref=PREF[type]||[];return [...pref,...CATS.filter(c=>!pref.includes(c))].map(c=>{const xs=S.ex.filter(e=>e.cat===c).sort((a,b)=>a.name.localeCompare(b.name));return xs.length?`<optgroup label="${c}">${xs.map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`:''}).join('')}
 const numF=(label,si,ii,k,v,step=1)=>`<label class="fld"><span>${label}</span><input type="number" inputmode="decimal" min="0" step="${step}" id="f${si}-${ii}-${k}" data-si="${si}" data-ii="${ii}" data-k="${k}" value="${esc(v)}"></label>`;
 const segIn=(si,ii,gi,k,v,step,lab)=>`<input type="number" inputmode="decimal" min="0" step="${step}" id="g${si}-${ii}-${gi}-${k}" data-si="${si}" data-ii="${ii}" data-gi="${gi}" data-gk="${k}" value="${esc(v)}" aria-label="${lab} ${gi+1}">`;
@@ -338,7 +382,7 @@ ${D.sections.map((s,si)=>`<div class="sec"><div class="sec-h"><select id="st${si
 <div class="sec-b">${s.items.map((it,ii)=>itemEd(s,it,si,ii)).join('')||'<p class="meta">Nothing in this section yet.</p>'}
 <button class="btn ghost wide" data-a="addItem" data-si="${si}">+ Add to ${esc(s.type)}</button></div></div>`).join('')}
 <div class="panel"><b>Add a section</b><div class="row" style="margin-top:8px">${SECT.map(t=>`<button class="btn ghost sm" data-a="addSec" data-t="${t}">+ ${t}</button>`).join('')}</div></div>
-<div class="row end">${D.isNew?'':`<button class="btn ghost ${armed==='delplan'?'armed':''}" data-a="delPlan">${armed==='delplan'?'Tap again to delete':'Delete'}</button>`}<button class="btn ghost" data-a="go" data-v="plans">Cancel</button><button class="btn" data-a="savePlan">Save workout</button></div>
+<div class="row end">${D.isNew?'':`<button class="btn ghost ${armed==='delplan'?'armed':''}" data-a="delPlan">${armed==='delplan'?'Tap again to delete':'Delete'}</button>`}<button class="btn ghost" data-a="cancelEdit">Cancel</button><button class="btn" data-a="savePlan">Save workout</button></div>
 </div></div>`;
 
 V.prof=()=>`<section class="hero band"><div class="wrap"><h1>Profiles</h1><p class="sub">Each person gets their own workouts, history and charts.</p></div></section>
@@ -359,7 +403,7 @@ V.lib=()=>`<section class="hero band"><div class="wrap"><h1>Exercises</h1><p cla
 <label class="fld"><span>Type</span><select id="nCat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select></label>
 <label class="fld"><span>Tracks</span><select id="nMode">${Object.entries(MODES).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
 <button class="btn" data-a="addEx">Add</button></div>${libMsg?`<p class="msg">${esc(libMsg)}</p>`:''}</div>
-<div>${CATS.map(c=>{const xs=S.ex.filter(e=>e.cat===c).sort((a,b)=>a.name.localeCompare(b.name));return xs.length?`<h3 class="grp">${c}</h3>${xs.map(e=>`<div class="lib-row"><span class="nm">${esc(e.name)}</span><select id="em${e.id}" data-exmode="${e.id}" aria-label="What ${esc(e.name)} tracks">${Object.entries(MODES).map(([k,v])=>`<option value="${k}" ${k===e.mode?'selected':''}>${v}</option>`).join('')}</select><button class="btn ghost sm ${armed==='ex'+e.id?'armed':''}" data-a="delEx" data-id="${e.id}" aria-label="Remove ${esc(e.name)}">${armed==='ex'+e.id?'Sure?':'✕'}</button></div>`).join('')}`:''}).join('')}</div>
+${searchBox('lib','Search exercises')}
 <div class="panel"><h3 style="font-size:22px">Backup</h3><p class="meta" style="margin:4px 0 10px">One file holds every profile's workouts, exercises, settings and full workout history (${allSessions()} sessions). Save it to Files or iCloud Drive, then restore it here on any device.</p>
 <div class="row"><button class="btn" data-a="dlBk">Download backup file</button><button class="btn ghost" data-a="dlHist">History as spreadsheet</button><label class="btn ghost" for="bkFile">Restore from file</label><input type="file" id="bkFile" class="vh" accept=".json,application/json,text/plain"></div>
 ${pendBk?`<div class="note" style="margin-top:12px;display:grid;gap:10px"><span><b>${esc(pendBk.summary)}</b><br>${pendBk.full?'Restoring replaces every profile, workout and session on this device.':`Restoring replaces ${esc(pName())}'s workouts and history.`}</span><div class="row"><button class="btn ${armed==='bk'?'armed':''}" data-a="applyBk">${armed==='bk'?'Tap again to replace':'Replace my data'}</button><button class="btn ghost" data-a="cancelBk">Cancel</button></div></div>`:''}
@@ -368,9 +412,7 @@ ${pendBk?`<div class="note" style="margin-top:12px;display:grid;gap:10px"><span>
 </div></div>`;
 
 V.hist=()=>{const L=[...S.log].sort((a,b)=>b.ts-a.ts);return `<section class="hero band"><div class="wrap"><h1>History</h1><p class="sub">${L.length} session${L.length===1?'':'s'}${L.length?' · last on '+fmtD(L[0].date):''}</p></div></section>
-<div class="band"><div class="wrap list">${L.length?`<div class="note"><span>Save every session, set by set, as a spreadsheet file.</span><button class="btn ghost sm" data-a="dlHist">Download history</button></div>`:''}${bkMsg?`<p class="msg ${bkOk?'ok':''}">${esc(bkMsg)}</p>`:''}<div class="cards">${L.map(l=>`<article class="card"><div class="card-h"><div><h2>${esc(l.plan)}</h2><p class="meta">${dOf(l.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · ${Math.round(l.dur/60)} min${l.sample?' · sample':''}</p></div>
-<button class="btn ghost sm ${armed==='log'+l.id?'armed':''}" data-a="delLog" data-id="${l.id}">${armed==='log'+l.id?'Tap again':'Delete'}</button></div>
-<ol class="items">${l.entries.map(e=>`<li><span class="nm">${esc(exById(e.exId).name)}</span><span class="rx">${tot(e).d?'':e.sets.length+' set'+(e.sets.length===1?'':'s')+' · '}${sumTxt(e)}</span></li>`).join('')}</ol></article>`).join('')||'<p class="empty">Finish a workout and it shows up here.</p>'}</div></div></div>`};
+<div class="band"><div class="wrap list">${L.length?`<div class="note"><span>Save every session, set by set, as a spreadsheet file.</span><button class="btn ghost sm" data-a="dlHist">Download history</button></div>`:''}${bkMsg?`<p class="msg ${bkOk?'ok':''}">${esc(bkMsg)}</p>`:''}${searchBox('hist','Search by workout, exercise or date')}</div></div>`};
 
 /* ---------- progress ---------- */
 const MET={weight:{h:'Total weight',d:'Sets × reps × weight in each session.',big:v=>[nf(v),U()],ax:v=>v>=1000?(v/1000).toFixed(v%1000?1:0).replace('.0','')+'k':String(Math.round(v)),lab:nf},
@@ -381,18 +423,22 @@ function series(exId){const pts=[];[...S.log].sort((a,b)=>a.ts-b.ts).forEach(l=>
   const m={date:l.date,t:dOf(l.date).getTime(),weight:0,reps:0,time:0,dist:0,best:0,maxReps:0,longest:0};
   sets.forEach(s=>{const r=+s.reps||0,w=+s.weight||0,sc=+s.secs||0;m.weight+=r*w;m.reps+=r;m.time+=sc;m.dist+=+s.dist||0;m.best=Math.max(m.best,w);m.maxReps=Math.max(m.maxReps,r);m.longest=Math.max(m.longest,sc)});pts.push(m)});return pts}
 let charts=[];
-V.prog=()=>{charts=[];S.ex.forEach(e=>{const all=series(e.id),ms=[];
+function buildCharts(){charts=[];S.ex.forEach(e=>{const all=series(e.id),ms=[];
     if(all.some(p=>p.weight>0))ms.push('weight');if(all.some(p=>p.weight===0&&p.reps>0))ms.push('reps');
     if(all.some(p=>p.dist>0))ms.push('dist');else if(all.some(p=>p.time>0))ms.push('time');
     ms.forEach(metric=>charts.push({e,metric,pts:all.filter(p=>p[metric]>0).map(p=>({...p,v:p[metric]}))}))});
-  charts.sort((a,b)=>b.pts.at(-1).t-a.pts.at(-1).t);
+  charts.sort((a,b)=>b.pts.at(-1).t-a.pts.at(-1).t)}
+LS.prog=()=>{if(!charts.length)return '<p class="empty">Finish a workout to start your charts.</p>';
   const stat=c=>{const p=c.pts,l=p.at(-1),mx=Math.max(...p.map(x=>x.v));return c.metric==='weight'?`<span>Heaviest set <b>${Math.max(...p.map(x=>x.best))} ${U()}</b></span><span>Best total <b>${nf(mx)} ${U()}</b></span>`:c.metric==='reps'?`<span>Most in one set <b>${Math.max(...p.map(x=>x.maxReps))}</b></span><span>Best total <b>${nf(mx)}</b></span>`:c.metric==='time'?`<span>Longest set <b>${fmtT(Math.max(...p.map(x=>x.longest)))}</b></span><span>Best total <b>${fmtT(mx)}</b></span>`:`<span>Best <b>${mx.toFixed(2)} mi</b></span><span>Last time <b>${fmtT(l.time)}</b></span>`};
   const card=(c,i)=>{const p=c.pts,last=p.at(-1),first=p[0],ch=first.v?Math.round((last.v-first.v)/first.v*100):0,M=MET[c.metric],[bv,bu]=M.big(last.v);
     return `<article class="card pc"><div class="pc-h"><div><h2>${esc(c.e.name)}</h2><span class="chg ${ch>0?'up':''}">${p.length>1?(ch>=0?'+':'')+ch+'% since '+fmtD(first.date):'First session logged'}</span></div><div class="big">${bv}${bu?`<span> ${bu}</span>`:''}</div></div>
 <div class="fig" data-c="${i}"><svg></svg></div><div class="stats"><span>Sessions <b>${p.length}</b></span>${stat(c)}</div></article>`};
-  const groups=['weight','reps','time','dist'].map(k=>{const cs=charts.map((c,i)=>[c,i]).filter(([c])=>c.metric===k);return cs.length?`<div><h3 class="grp">${MET[k].h}</h3><p class="meta" style="margin-bottom:10px">${MET[k].d}</p><div class="cards">${cs.map(([c,i])=>card(c,i)).join('')}</div></div>`:''}).join('');
-  return `<section class="hero band"><div class="wrap"><h1>Progress</h1><p class="sub">One chart per exercise, by what it tracks: weight, reps, time or distance.</p></div></section>
-<div class="band"><div class="wrap list">${groups||'<p class="empty">Finish a workout to start your charts.</p>'}</div></div>`};
+  const shown=charts.filter(c=>hit(Q.prog,c.e.name,c.e.cat,MET[c.metric].h)).length;
+  const groups=['weight','reps','time','dist'].map(k=>{const cs=charts.map((c,i)=>[c,i]).filter(([c])=>c.metric===k&&hit(Q.prog,c.e.name,c.e.cat,MET[k].h));return cs.length?`<div><h3 class="grp">${MET[k].h}</h3><p class="meta" style="margin-bottom:10px">${MET[k].d}</p><div class="cards">${cs.map(([c,i])=>card(c,i)).join('')}</div></div>`:''}).join('');
+  if(!shown)return noMatch('prog','charts');
+  return `${Q.prog.trim()?`<p class="count">${shown} of ${charts.length} charts</p>`:''}${groups}`};
+V.prog=()=>{buildCharts();return `<section class="hero band"><div class="wrap"><h1>Progress</h1><p class="sub">One chart per exercise, by what it tracks: weight, reps, time or distance.</p></div></section>
+<div class="band"><div class="wrap list">${searchBox('prog','Search charts by exercise')}</div></div>`};
 function niceMax(v){const e=10**Math.floor(Math.log10(v||1)),f=v/e;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*e}
 function draw(fig){const c=charts[+fig.dataset.c];if(!c)return;const svg=fig.firstElementChild,W=fig.clientWidth,H=fig.clientHeight;if(!W)return;
   const M=MET[c.metric],L=42,Rm=14,T=26,B=24,p=c.pts,mx=niceMax(Math.max(...p.map(x=>x.v))*1.08);
@@ -573,8 +619,11 @@ const A={
   delP:d=>{if(!arm('p'+d.id))return;try{localStorage.removeItem(dkey(d.id))}catch(e){}P.list=P.list.filter(p=>p.id!==d.id);
     if(P.cur===d.id){P.cur=P.list[0].id;S=load(P.cur)||blank();R=S.active||null;if(R&&R.phase==='done')R=null}saveP();render()},
   newPlan:()=>{D={isNew:true,id:uid(),name:'',sections:[{id:uid(),type:'Strength',rounds:1,items:[newItem('Strength')]}]};go('edit')},
+  preview:d=>{PV=d.id;go('pv')},
+  cancelEdit:()=>{if(D&&!D.isNew&&S.plans.some(x=>x.id===D.id)){PV=D.id;go('pv')}else go('plans')},
+  qclear:d=>{Q[d.t]='';const i=$('#q-'+d.t);if(i)i.value='';refreshRes(d.t);if(i)i.focus()},
   edit:d=>{D={...clone(S.plans.find(x=>x.id===d.id)),isNew:false};go('edit')},
-  dup:d=>{const p=S.plans.find(x=>x.id===d.id);S.plans.push({...clone(p),id:uid(),name:p.name+' copy'});save();render()},
+  dup:d=>{const p=S.plans.find(x=>x.id===d.id),c={...clone(p),id:uid(),name:p.name+' copy'};S.plans.push(c);save();PV=c.id;go('pv')},
   addSec:d=>{D.sections.push({id:uid(),type:d.t,rounds:1,items:[newItem(d.t)]});render();requestAnimationFrame(()=>document.querySelectorAll('.sec')[D.sections.length-1]?.scrollIntoView({block:'start'}))},
   mvSec:d=>{const i=+d.si,j=i+ +d.d;if(j<0||j>=D.sections.length)return;[D.sections[i],D.sections[j]]=[D.sections[j],D.sections[i]];render()},
   rmSec:d=>{if(D.sections[+d.si].items.length&&!arm('sec'+d.si))return;D.sections.splice(+d.si,1);render()},
@@ -588,7 +637,7 @@ const A={
     const p={id:D.id,name:D.name.trim()||'Untitled workout',sections:D.sections.map(s=>({id:s.id||uid(),type:s.type,rounds:Math.max(1,Math.min(20,Math.round(+s.rounds||1))),
       items:s.items.filter(x=>x.exId).map(x=>({exId:x.exId,track:trackOf(x),sets:Math.max(1,Math.round(+x.sets||1)),reps:Math.max(1,Math.round(+x.reps||1)),secs:Math.max(1,Math.round(+x.secs||1)),weight:n(x.weight),rest:Math.round(n(x.rest)),
         segs:(x.segs||[]).map(g=>({dur:Math.round(n(g.dur)),speed:n(g.speed),incline:n(g.incline)})).filter(g=>g.dur>0)}))})).filter(s=>s.items.length)};
-    const i=S.plans.findIndex(x=>x.id===p.id);if(i>=0)S.plans[i]=p;else S.plans.push(p);save();go('plans')},
+    const i=S.plans.findIndex(x=>x.id===p.id);if(i>=0)S.plans[i]=p;else S.plans.push(p);save();PV=p.id;go('pv')},
   delPlan:()=>{if(!arm('delplan'))return;S.plans=S.plans.filter(x=>x.id!==D.id);save();go('plans')},
   clearSample:()=>{if(!arm('sample'))return;S.log=S.log.filter(l=>!l.sample);save();render()},
   delLog:d=>{if(!arm('log'+d.id))return;S.log=S.log.filter(l=>l.id!==d.id);save();render()},
@@ -614,7 +663,7 @@ const A={
       P={list:b.o.profiles.map(p=>({id:p.id,name:p.name||'Profile'})),cur:b.o.profiles.some(p=>p.id===b.o.cur)?b.o.cur:b.o.profiles[0].id};saveP();S=load(P.cur)||blank()}
     else S=migrate({...b.o,active:null});
     R=null;pendBk=null;save();bkMsg='Backup restored.';bkOk=true;render()},
-  start:d=>{const p=S.plans.find(x=>x.id===d.id);if(p)startRun(p)},
+  start:d=>{const p=S.plans.find(x=>x.id===d.id);if(p&&pItems(p).length){startRun(p);A.begin()}},
   resume:()=>{wake();go('run')},
   adj:d=>{const it=cur();it[d.k]=Math.max(0,(+it[d.k]||0)+ +d.d);save();render()},
   setDone:()=>{if(R.phase==='hold'){cur().secs=Math.max(1,Math.round((Date.now()-(R.holdEnd-R.holdDur*1000))/1000));R.phase='set'}completeSet()},
@@ -633,8 +682,10 @@ const A={
   closeRun:d=>{R=null;try{wl?.release()}catch(e){}save();go(d.v||'prog')}
 };
 document.addEventListener('touchend',unlock,{passive:true});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.q)e.target.blur()});
 document.addEventListener('click',e=>{unlock();const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const f=A[b.dataset.a];if(f)f(b.dataset,b)});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+  if(d.q){Q[d.q]=t.value;refreshRes(d.q);return}
   if(view==='edit'&&D){
     if(d.f==='name')D.name=t.value;
     else if(d.sk==='rounds')D.sections[+d.si].rounds=t.value;
@@ -657,7 +708,7 @@ function render(){chartRO.disconnect();
   $('#nav').hidden=view==='run';
   $('#app').innerHTML=V[view]();
   if(view!=='run'){const w=document.querySelector('.hero .wrap');if(w){const i=Math.max(0,P.list.findIndex(p=>p.id===P.cur));w.insertAdjacentHTML('afterbegin',`<button class="who" data-a="go" data-v="prof" aria-label="Profiles"><span class="${avc(i)}">${ini(pName())}</span><span>${esc(pName())}</span></button>`)}}
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view||(view==='edit'&&b.dataset.v==='plans')));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view||((view==='edit'||view==='pv')&&b.dataset.v==='plans')));
   document.querySelectorAll('.fig').forEach(f=>{chartRO.observe(f);draw(f)})}
 
 function start(data){P=data?.P||loadP();S=migrate(data?.S)||load(P.cur)||(P.cur==='p1'?seed():blank());saveP();R=S.active||null;if(R&&R.phase==='done')R=null;
