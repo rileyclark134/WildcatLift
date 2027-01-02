@@ -1,5 +1,5 @@
 // Keeps the app working offline (e.g. weak signal at the gym).
-const CACHE = 'wildcat-strong-v5';
+const CACHE = 'wildcat-strong-v6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './apple-touch-icon.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
